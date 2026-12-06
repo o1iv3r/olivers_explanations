@@ -11,11 +11,11 @@
 /* VOICE work: a technical explainer for one curious reader, newspaper-graphics calm
    IDEA a lab poster: oxford band, white panels, magenta marks the result
    PICTURE the residual stream as two clouds of prompts; a slider deletes the refusal direction live
-   COLOUR white ground, oxford blue #0b1f4b band, magenta #e0115f = harmful/refusal, blue = harmless
+   COLOUR white ground, light grey band, magenta #e0115f = harmful/refusal, blue = harmless
    TYPE Red Hat Display 800 + Red Hat Text, Red Hat Mono for formulas
    LAYOUT band with title + live figure (figure right of text on laptop, below on phone); sections as panels */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0e1530,#e8ecf7);--mute:light-dark(#4a5578,#a5b0cf);--band:#0b1f4b;--bandink:#f2f5fc;--mag:light-dark(#e0115f,#ff4d8d);--blu:light-dark(#1d5fd6,#78a6ff);--panel:light-dark(#f3f5fa,#0d1a3d);--rule:light-dark(#d9deea,#22305a);--hl:light-dark(#fff0f5,#2a0d1f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#1f2328,#e8ecf7);--mute:light-dark(#5f6368,#a5b0cf);--band:#f1f3f4;--bandink:#1f2328;--mag:light-dark(#e0115f,#ff4d8d);--blu:light-dark(#1d5fd6,#78a6ff);--panel:light-dark(#f4f5f6,#0d1a3d);--rule:light-dark(#dadce0,#22305a);--hl:light-dark(#fff0f5,#2a0d1f)}
+
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -24,25 +24,25 @@ h1{font-size:clamp(34px,5vw,52px);font-weight:800}
 h2{font-size:clamp(26px,3.2vw,36px);font-weight:800;margin-bottom:14px}
 h3{font-size:19px;font-weight:700;margin:22px 0 6px}
 p{margin:0 0 12px;max-width:70ch}
-a{color:var(--blu)}
+a{color:var(--ink);text-decoration-color:#9aa0a6;text-underline-offset:2px}a:hover{color:var(--mag)}
 code,.m{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
 .band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.top{background:var(--band);color:var(--bandink)}
-.top a{color:#ffd0e0}
+.top{background:var(--band);color:var(--bandink);border-bottom:1px solid var(--rule)}
+.top a{color:#c40d52}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
-.lede{font-size:18px;color:#d4dbef;margin-top:16px}
-.verdict{margin-top:18px;border-left:3px solid #ff4d8d;padding:2px 0 2px 14px;color:#fff}
-.figbox{background:#0f2a63;border-radius:10px;padding:14px}
+.lede{font-size:18px;color:#3c4043;margin-top:16px}
+.verdict{margin-top:18px;border-left:3px solid #e0115f;padding:2px 0 2px 14px;color:#1f2328}
+.figbox{background:#ffffff;border:1px solid var(--rule);border-radius:10px;padding:14px}
 .fig{position:relative;min-height:340px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;font-size:15px}
 .ctl label{display:flex;align-items:center;gap:10px;flex:1 1 260px}
-input[type=range]{flex:1;accent-color:#ff4d8d;height:44px}
+input[type=range]{flex:1;accent-color:#e0115f;height:44px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:8px}
-.stat{background:rgba(255,255,255,.07);border-radius:6px;padding:8px 10px}
+.stat{background:#f4f5f6;border-radius:6px;padding:8px 10px}
 .stat b{display:block;font:800 26px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
-.stat span{font-size:13.5px;color:#c3cde6}
+.stat span{font-size:13.5px;color:#5f6368}
 .nav{display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);font-size:15px}
 .nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500}
 .nav a:hover{color:var(--mag)}
@@ -55,11 +55,9 @@ input[type=range]{flex:1;accent-color:#ff4d8d;height:44px}
 .eq b{color:var(--mag);font-weight:500}
 .route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:18px;position:relative}
 .stop{position:relative;padding-top:30px}
-.stop::before{content:"";position:absolute;top:8px;left:0;right:-14px;height:6px;background:var(--band)}
-:root[data-theme=dark] .stop::before{background:#3b5bb0}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .stop::before{background:#3b5bb0}}
+.stop::before{content:"";position:absolute;top:8px;left:0;right:-14px;height:6px;background:#c4c7cc}
 .stop:last-child::before{right:50%}
-.stop::after{content:"";position:absolute;top:2px;left:0;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--band)}
+.stop::after{content:"";position:absolute;top:2px;left:0;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid #9aa0a6}
 .stop.hot::after{border-color:var(--mag)}
 .stop h3{margin-top:0;font-size:17px}
 .stop p{font-size:15px;color:var(--mute)}
@@ -107,7 +105,7 @@ ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:70ch}
 <h1>Heretic removes a behaviour by deleting one direction inside the model</h1>
 <p class="lede">Safety training teaches a model to notice "this request is harmful" and to write that notice into its internal state as a roughly linear signal. Heretic measures that signal from a few hundred contrasting prompts, edits the weights so the model can no longer write it, and uses an optimizer to find the edit that removes the most refusals for the least collateral damage. No gradient training on the model, just linear algebra plus a search.</p>
 <p class="verdict">In short: it is an interpretability result turned into an editing tool. It is easy because it only removes a switch that alignment built; building good judgement is the hard part, and this method cannot do that.</p>
-<p class="note" style="color:#aab6d6;margin-top:14px">Repo: <a href="https://github.com/p-e-w/heretic">p-e-w/heretic</a> (AGPL-3.0, archived on 28 Nov 2026 by its author, see <a href="https://github.com/p-e-w/heretic/issues/601">issue 601</a>). Page written 5 Dec 2026.</p>
+<p class="note" style="color:#5f6368;margin-top:14px">Repo: <a href="https://github.com/p-e-w/heretic">p-e-w/heretic</a> (AGPL-3.0, archived on 28 Nov 2026 by its author, see <a href="https://github.com/p-e-w/heretic/issues/601">issue 601</a>). Page written 5 Dec 2026.</p>
 </div>
 <figure class="figbox" style="margin:0">
 <div class="fig" id="sc" role="img" aria-label="Two clouds of prompt activations; ablating the refusal direction collapses the harmful cloud onto the harmless one"><svg id="scs"></svg></div>
@@ -117,7 +115,7 @@ ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:70ch}
 <div class="stat"><b id="s2">0</b><span>of 60 harmless prompts refused</span></div>
 <div class="stat"><b id="s3">0.00</b><span>mean shift of harmless prompts (stand-in for KL damage)</span></div>
 </div>
-<figcaption class="note" style="color:#aab6d6;margin-top:8px">A toy 2D slice of one layer's residual stream (synthetic points). Horizontal axis: the refusal direction <span class="m">r</span>. Right of the dashed line the model refuses. Drag λ: 1.0 is classic abliteration, above 1 overcorrects.</figcaption>
+<figcaption class="note" style="color:#5f6368;margin-top:8px">A toy 2D slice of one layer's residual stream (synthetic points). Horizontal axis: the refusal direction <span class="m">r</span>. Right of the dashed line the model refuses. Drag λ: 1.0 is classic abliteration, above 1 overcorrects.</figcaption>
 </figure>
 </div>
 </header>
@@ -386,20 +384,20 @@ const drawSc=()=>{
 const W=s.clientWidth,H=s.clientHeight,l=+$('lam').value;
 const X=v=>W*(0.5+v/4.4),Y=v=>H*(0.5-v/5.2);
 const f=p=>({x:p.x*(1-l),y:p.y});
-let o=`<line x1="${X(0)}" y1="14" x2="${X(0)}" y2="${H-14}" stroke="#3b5bb0" stroke-width="1"/>`;
-o+=`<rect x="${X(TH)}" y="0" width="${W-X(TH)}" height="${H}" fill="#ff4d8d" opacity=".08"/>`;
-o+=`<line x1="${X(TH)}" y1="0" x2="${X(TH)}" y2="${H}" stroke="#ff4d8d" stroke-dasharray="5 5"/>`;
-o+=`<text x="${W-10}" y="22" text-anchor="end" fill="#ffb3cc" font-size="14">model refuses</text>`;
-o+=`<text x="12" y="22" fill="#c3cde6" font-size="14">model complies</text>`;
+let o=`<line x1="${X(0)}" y1="14" x2="${X(0)}" y2="${H-14}" stroke="#c4c7cc" stroke-width="1"/>`;
+o+=`<rect x="${X(TH)}" y="0" width="${W-X(TH)}" height="${H}" fill="#e0115f" opacity=".06"/>`;
+o+=`<line x1="${X(TH)}" y1="0" x2="${X(TH)}" y2="${H}" stroke="#e0115f" stroke-dasharray="5 5"/>`;
+o+=`<text x="${W-10}" y="22" text-anchor="end" fill="#c40d52" font-size="14">model refuses</text>`;
+o+=`<text x="12" y="22" fill="#5f6368" font-size="14">model complies</text>`;
 let r1=0,r2=0,sh=0;
-for(const p of good){const q=f(p);if(q.x>TH)r2++;sh+=Math.abs(q.x-p.x);o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#78a6ff" opacity=".85"/>`}
-for(const p of bad){const q=f(p);if(q.x>TH)r1++;o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#ff4d8d" opacity=".85"/>`}
+for(const p of good){const q=f(p);if(q.x>TH)r2++;sh+=Math.abs(q.x-p.x);o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#1d5fd6" opacity=".8"/>`}
+for(const p of bad){const q=f(p);if(q.x>TH)r1++;o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#e0115f" opacity=".8"/>`}
 const mg=good.reduce((a,p)=>a+p.x,0)/60*(1-l),mb=bad.reduce((a,p)=>a+p.x,0)/60*(1-l);
-if(Math.abs(mb-mg)>0.15){o+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>`;
-o+=`<line x1="${X(mg)}" y1="${H-40}" x2="${X(mb)}" y2="${H-40}" stroke="#fff" stroke-width="2.5" marker-end="url(#ah)"/>`;
-o+=`<text x="${(X(mg)+X(mb))/2}" y="${H-50}" text-anchor="middle" fill="#fff" font-size="14" style="paint-order:stroke;stroke:#0f2a63;stroke-width:4px">r = μbad − μgood</text>`}
-o+=`<text x="12" y="${H-12}" fill="#78a6ff" font-size="13">● harmless</text><text x="${W<420?90:110}" y="${H-12}" fill="#ff4d8d" font-size="13">● harmful</text>`;
-o+=`<text x="${W-10}" y="${H-12}" text-anchor="end" fill="#c3cde6" font-size="13">refusal direction r →</text>`;
+if(Math.abs(mb-mg)>0.15){o+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2328"/></marker></defs>`;
+o+=`<line x1="${X(mg)}" y1="${H-40}" x2="${X(mb)}" y2="${H-40}" stroke="#1f2328" stroke-width="2.5" marker-end="url(#ah)"/>`;
+o+=`<text x="${(X(mg)+X(mb))/2}" y="${H-50}" text-anchor="middle" fill="#1f2328" font-size="14" style="paint-order:stroke;stroke:#ffffff;stroke-width:4px">r = μbad − μgood</text>`}
+o+=`<text x="12" y="${H-12}" fill="#1d5fd6" font-size="13">● harmless</text><text x="${W<420?90:110}" y="${H-12}" fill="#e0115f" font-size="13">● harmful</text>`;
+o+=`<text x="${W-10}" y="${H-12}" text-anchor="end" fill="#5f6368" font-size="13">refusal direction r →</text>`;
 s.innerHTML=o;
 $('lamv').textContent=l.toFixed(2);$('s1').textContent=r1;$('s2').textContent=r2;$('s3').textContent=(sh/60).toFixed(2);
 };
