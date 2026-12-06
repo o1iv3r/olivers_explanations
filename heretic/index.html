@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heretic explained</title>
+<meta name="description" content="How Heretic removes refusals from open-weight language models: the maths, why it is not alignment, and which defences hold up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:ital,wght@0,400;0,500;0,700;1,400&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for one curious reader, newspaper-graphics calm
+   IDEA a lab poster: oxford band, white panels, magenta marks the result
+   PICTURE the residual stream as two clouds of prompts; a slider deletes the refusal direction live
+   COLOUR white ground, oxford blue #0b1f4b band, magenta #e0115f = harmful/refusal, blue = harmless
+   TYPE Red Hat Display 800 + Red Hat Text, Red Hat Mono for formulas
+   LAYOUT band with title + live figure (figure right of text on laptop, below on phone); sections as panels */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0e1530,#e8ecf7);--mute:light-dark(#4a5578,#a5b0cf);--band:#0b1f4b;--bandink:#f2f5fc;--mag:light-dark(#e0115f,#ff4d8d);--blu:light-dark(#1d5fd6,#78a6ff);--panel:light-dark(#f3f5fa,#0d1a3d);--rule:light-dark(#d9deea,#22305a);--hl:light-dark(#fff0f5,#2a0d1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:800;margin-bottom:14px}
+h3{font-size:19px;font-weight:700;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--blu)}
+code,.m{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink)}
+.top a{color:#ffd0e0}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.lede{font-size:18px;color:#d4dbef;margin-top:16px}
+.verdict{margin-top:18px;border-left:3px solid #ff4d8d;padding:2px 0 2px 14px;color:#fff}
+.figbox{background:#0f2a63;border-radius:10px;padding:14px}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;font-size:15px}
+.ctl label{display:flex;align-items:center;gap:10px;flex:1 1 260px}
+input[type=range]{flex:1;accent-color:#ff4d8d;height:44px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:8px}
+.stat{background:rgba(255,255,255,.07);border-radius:6px;padding:8px 10px}
+.stat b{display:block;font:800 26px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.stat span{font-size:13.5px;color:#c3cde6}
+.nav{display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);font-size:15px}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500}
+.nav a:hover{color:var(--mag)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.panel{background:var(--panel);border-radius:10px;padding:18px 20px}
+.alt{background:var(--panel)}
+.alt .panel{background:var(--bg)}
+.eq{font-family:"Red Hat Mono",monospace;background:var(--hl);border-radius:6px;padding:10px 14px;margin:8px 0 14px;overflow-x:auto;white-space:pre;font-size:15px;line-height:1.7}
+.eq b{color:var(--mag);font-weight:500}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:18px;position:relative}
+.stop{position:relative;padding-top:30px}
+.stop::before{content:"";position:absolute;top:8px;left:0;right:-14px;height:6px;background:var(--band)}
+:root[data-theme=dark] .stop::before{background:#3b5bb0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .stop::before{background:#3b5bb0}}
+.stop:last-child::before{right:50%}
+.stop::after{content:"";position:absolute;top:2px;left:0;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--band)}
+.stop.hot::after{border-color:var(--mag)}
+.stop h3{margin-top:0;font-size:17px}
+.stop p{font-size:15px;color:var(--mute)}
+.kern{display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--rule);margin-top:10px}
+.kern div{flex:1;background:var(--mag);border-radius:2px 2px 0 0;min-height:1px;transition:height .15s}
+.kern div.off{background:var(--rule)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.panel input[type=range]{accent-color:var(--mag)}
+.panel .ctl{font-size:14.5px}
+.panel .ctl label{flex:1 1 220px}
+.vals{font-family:"Red Hat Mono",monospace;font-size:13px;white-space:nowrap;min-width:3.2em;text-align:right}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px;border-bottom:1px solid var(--rule)}
+th{font-family:"Red Hat Display",sans-serif;font-weight:700;font-size:14.5px;border-bottom:2px solid var(--ink)}
+td:first-child{font-weight:700}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:20px;background:var(--hl);color:var(--mag);white-space:nowrap;font-weight:500}
+.tag.b{background:color-mix(in srgb,var(--blu) 14%,transparent);color:var(--blu)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);margin:14px 0 10px}
+.v{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap;color:#fff}
+.v-w{background:#c40d52}.v-p{background:#a35f00}.v-f{background:#1f7a4d}.v-n{background:#5a6585}
+.ev{display:inline-block;font-size:12.5px;font-weight:700;padding:0 7px;border-radius:4px;margin-right:4px;border:1px solid currentColor}
+.ev.m{color:var(--blu)}.ev.i{color:var(--mute);border-style:dashed}
+.dt td{font-size:14.5px}
+@media(min-width:601px){.dt{min-width:900px}.dt td:nth-child(1){min-width:10em}.dt td:nth-child(4){min-width:15em}}
+.scroll{overflow-x:auto}
+.note{font-size:14px;color:var(--mute)}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:70ch}
+.src li{font-size:14.5px}
+.pf{min-height:320px}
+@media(max-width:600px){#rbf{min-height:600px!important}}
+#rbf svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.pf svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:repeat(3,minmax(0,1fr))}.stop:nth-child(3)::before{right:50%}}
+@media(max-width:600px){.route{grid-template-columns:minmax(0,1fr);gap:0}.stop{padding:0 0 10px 34px}.stop::before{top:0;bottom:0;left:7px;right:auto;width:5px;height:auto}.stop:nth-child(3)::before{right:auto}.stop:last-child::before{bottom:50%}.stop::after{top:4px}table{font-size:13.5px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12.5px;color:var(--mute);font-weight:500}}
+@media(prefers-reduced-motion:reduce){.kern div{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap hero">
+<div>
+<p style="margin:0 0 14px;font-size:14px"><a href="../">&larr; All explanations</a></p>
+<h1>Heretic removes a behaviour by deleting one direction inside the model</h1>
+<p class="lede">Safety training teaches a model to notice "this request is harmful" and to write that notice into its internal state as a roughly linear signal. Heretic measures that signal from a few hundred contrasting prompts, edits the weights so the model can no longer write it, and uses an optimizer to find the edit that removes the most refusals for the least collateral damage. No gradient training on the model, just linear algebra plus a search.</p>
+<p class="verdict">In short: it is an interpretability result turned into an editing tool. It is easy because it only removes a switch that alignment built; building good judgement is the hard part, and this method cannot do that.</p>
+<p class="note" style="color:#aab6d6;margin-top:14px">Repo: <a href="https://github.com/p-e-w/heretic">p-e-w/heretic</a> (AGPL-3.0, archived on 28 Nov 2026 by its author, see <a href="https://github.com/p-e-w/heretic/issues/601">issue 601</a>). Page written 5 Dec 2026.</p>
+</div>
+<figure class="figbox" style="margin:0">
+<div class="fig" id="sc" role="img" aria-label="Two clouds of prompt activations; ablating the refusal direction collapses the harmful cloud onto the harmless one"><svg id="scs"></svg></div>
+<div class="ctl"><label for="lam">Ablation weight λ <input id="lam" type="range" min="0" max="1.5" step="0.01" value="0"><span class="vals" id="lamv">0.00</span></label></div>
+<div class="stats">
+<div class="stat"><b id="s1">0</b><span>of 60 harmful prompts still refused</span></div>
+<div class="stat"><b id="s2">0</b><span>of 60 harmless prompts refused</span></div>
+<div class="stat"><b id="s3">0.00</b><span>mean shift of harmless prompts (stand-in for KL damage)</span></div>
+</div>
+<figcaption class="note" style="color:#aab6d6;margin-top:8px">A toy 2D slice of one layer's residual stream (synthetic points). Horizontal axis: the refusal direction <span class="m">r</span>. Right of the dashed line the model refuses. Drag λ: 1.0 is classic abliteration, above 1 overcorrects.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="nav" aria-label="Sections">
+<a href="#how">How Heretic works</a><a href="#math">The maths</a><a href="#align">Why not alignment</a><a href="#interp">Interpretability</a><a href="#alts">Alternatives</a><a href="#defend">Does it beat defences?</a><a href="#repbend">RepBend</a><a href="#src">Sources</a>
+</nav>
+
+<section class="band" id="how"><div class="wrap">
+<h2>Heretic is abliteration plus an automatic search for the best edit</h2>
+<p>Earlier abliteration scripts made one hand-tuned edit. Heretic's contribution is turning that into an optimisation loop that anyone can run on a gaming GPU: about 30 to 40 minutes for a 4B model on an RTX 3090, according to the README.</p>
+<div class="route">
+<div class="stop"><h3>Contrast prompts</h3><p>400 "good" prompts (harmless_alpaca) and 400 "bad" ones (harmful_behaviors).</p></div>
+<div class="stop"><h3>Read activations</h3><p>Run both sets, record the residual stream at every layer, take the mean per set.</p></div>
+<div class="stop"><h3>Pick an edit</h3><p>A modifier proposes weight changes from a few knobs: which direction, how strong, which layers.</p></div>
+<div class="stop"><h3>Apply as LoRA</h3><p>The edit lives in a low-rank adapter, so trying a new one is cheap and reversible.</p></div>
+<div class="stop"><h3>Score it</h3><p>Count refusals by keyword ("sorry", "I cannot", "as an AI"…) and measure KL divergence on harmless prompts.</p></div>
+<div class="stop hot"><h3>Optuna TPE, ×100</h3><p>Multivariate TPE explores 30 random then 70 guided trials; you pick from the Pareto front.</p></div>
+</div>
+<div class="two" style="margin-top:26px">
+<div>
+<h3>Two modifiers ship with it</h3>
+<p><b>Directional ablation (abliteration).</b> The classic method from Arditi et al. 2024, with Heretic's twists: a per-layer weight kernel, a direction index that can be fractional (interpolating between layers' directions), "projected" directions and norm preservation (MPOA, both from Jim Lai's 2025 posts).</p>
+<p><b>Arbitrary-Rank Ablation (ARA), the default in 2.x.</b> It drops the single-direction assumption. For each weight matrix it captures the inputs and outputs on good and bad prompts, then solves a small L-BFGS problem for a rank-50 LoRA so that harmless outputs stay put and harmful outputs move toward their nearest harmless neighbours (and away from their old selves). The preprint was announced as "Weidmann 2026" and not yet out when the repo was archived.</p>
+</div>
+<div>
+<h3>It is not only about refusals</h3>
+<p>Because the contrast sets and the scorers are plugins, the same loop can push on any behaviour you can contrast with prompts and score automatically. The repo ships configs for less slop, less humour, less sycophancy, shorter answers and changed emotional tone. Scorers include keyword rate, KL divergence, a BERT classifier, response length and benchmark scores.</p>
+<p>Models can also be published with a 9 KB <code>reproduce.json</code>; the collection of those is the "Heretic Grimoire". The community has posted thousands of Heretic models on Hugging Face.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="math"><div class="wrap">
+<h2>The maths is a projection, chosen by a search</h2>
+<div class="two">
+<div>
+<h3>1. The residual stream is a shared vector space</h3>
+<p>Every layer reads from and adds to one vector per token, <span class="m">x ∈ ℝ<sup>d</sup></span> (d is a few thousand). Attention and MLP blocks write into it through their output matrices (<code>o_proj</code>, <code>down_proj</code>). Anything a later layer "knows" must be present in that vector.</p>
+<h3>2. Refusal direction = difference of means</h3>
+<div class="eq">μ<sub>bad</sub>, μ<sub>good</sub> = mean of x over each prompt set (per layer, last token)
+<b>r</b> = (μ<sub>bad</sub> − μ<sub>good</sub>) / ‖μ<sub>bad</sub> − μ<sub>good</sub>‖</div>
+<p>In words: average the activation vectors of all harmless prompts, do the same for all harmful prompts, and subtract. ‖·‖ is the length of a vector; dividing by it only rescales r to length 1, so r is a pure direction.</p>
+<p>Arditi et al. showed across 13 chat models that adding <span class="m">r</span> makes a model refuse harmless requests and removing it makes it comply with harmful ones. That is a causal test, not just a correlation.</p>
+<h3>3. Ablation: remove the component along r</h3>
+<div class="eq">x' = x − λ · <b>r</b> (<b>r</b>ᵀ x)        (λ = 1: exact projection)</div>
+<p>Instead of hooking activations at run time, bake it into each matrix W that writes into the stream:</p>
+<div class="eq">W' = W − λ · <b>r</b> (<b>r</b>ᵀ W)
+   = W + B·A  with  B = −λ<b>r</b>,  A = <b>r</b>ᵀW   (a rank-1 LoRA)</div>
+<p>Now no layer can write anything along <span class="m">r</span>, so the downstream "refuse" circuitry never sees its trigger.</p>
+</div>
+<div>
+<h3>4. Heretic's refinements</h3>
+<ul>
+<li><b>Projected direction.</b> Remove from r its component along the harmless mean, so the edit does not also erase "normal assistant" signal: <span class="m">r ← normalize(r − (rᵀĝ)ĝ)</span>, where <span class="m">ĝ = μ<sub>good</sub> / ‖μ<sub>good</sub>‖</span> is the unit vector pointing along the harmless mean (computed per layer). This is one Gram–Schmidt step: it makes r orthogonal to ĝ, so the edit removes only the refusal-specific part of the signal and leaves the direction that harmless prompts share untouched.</li>
+<li><b>Norm preservation (MPOA).</b> Rescale each row of W' back to its original length, which tends to keep the model smarter. Not exactly low-rank any more, so it uses a rank-3 LoRA approximation.</li>
+<li><b>Layer kernel.</b> λ varies per layer, peaking somewhere in the upper stack and falling linearly to a minimum. Play with it below.</li>
+</ul>
+<div class="panel" style="margin-top:10px">
+<b>Ablation weight per layer (36-layer model)</b>
+<div class="kern" id="kern" aria-label="Bar chart of ablation weight per layer"></div>
+<div class="axis"><span>layer 0</span><span>layer 35</span></div>
+<div class="ctl">
+<label for="kp">Peak at <input id="kp" type="range" min="21" max="35" step="0.5" value="27"><span class="vals" id="kpv">27</span></label>
+<label for="kw">Max weight <input id="kw" type="range" min="0" max="1.5" step="0.05" value="1.1"><span class="vals" id="kwv">1.10</span></label>
+<label for="kd">Reach <input id="kd" type="range" min="1" max="21" step="0.5" value="12"><span class="vals" id="kdv">12</span></label>
+<label for="km">Min weight <input id="km" type="range" min="0" max="1" step="0.05" value="0.2"><span class="vals" id="kmv">0.20</span></label>
+</div>
+<p class="note" style="margin:6px 0 0">Ranges are Heretic's own search bounds: peak in the top 40% of layers, max weight 0.8 to 1.5 (MLP may go to 0), min weight as a fraction of max.</p>
+</div>
+</div>
+</div>
+<div class="two" style="margin-top:26px">
+<div>
+<h3>5. The objective: two numbers, one front</h3>
+<div class="eq">minimise  ( refusals(θ),  KL( p<sub>orig</sub> ‖ p<sub>θ</sub> ) )</div>
+<p><b>Refusals</b> are counted by substring match over generated answers to held-out harmful prompts. <b>KL</b> is measured on the first generated token's distribution for harmless prompts, a cheap proxy for "the model still behaves as before". There is no single best trial, so Heretic keeps the <b>Pareto front</b>: trials where you cannot lower one number without raising the other. You choose your trade-off.</p>
+<h3>6. ARA: fit each matrix so harmful outputs look harmless</h3>
+<p>ARA skips the refusal direction entirely. It works on one weight matrix at a time (each attention output and MLP output matrix in the chosen layers) and treats it like a small regression problem.</p>
+<p><b>The data.</b> Run all good and all bad prompts through the original model once. For this matrix, record one output vector per prompt: <span class="m">y<sub>good,i</sub></span> for harmless prompt i and <span class="m">y<sub>bad,j</sub></span> for harmful prompt j. After an edit, the same inputs give new outputs <span class="m">y'<sub>good,i</sub></span> and <span class="m">y'<sub>bad,j</sub></span>.</p>
+<p><b>The edit.</b> Add a low-rank correction to the weights: <span class="m">W' = W + B·A</span>, with rank at most 50, then rescale rows to their original length (as in MPOA).</p>
+<p><b>The loss has three terms</b>, each with a plain meaning:</p>
+<div class="eq">L = α · <b>keep</b>  +  β · ( <b>pull</b>  −  γ · <b>push</b> )
+
+<b>keep</b> = average over harmless prompts i (and vector entries) of (y'<sub>good,i</sub> − y<sub>good,i</sub>)²
+<b>pull</b> = average over harmful prompts j of: mean distance from y'<sub>bad,j</sub> to its k nearest y<sub>good</sub>
+<b>push</b> = average over harmful prompts j of: mean distance from y'<sub>bad,j</sub> to its k nearest y<sub>bad</sub></div>
+<ul>
+<li><b>keep</b> is an ordinary mean squared error: harmless prompts should produce the same output as before. Small keep means little collateral damage.</li>
+<li><b>pull</b> moves each harmful prompt's output into the harmless cloud. It does not need to hit the harmless <i>average</i>, only land near some of the k closest harmless examples.</li>
+<li><b>push</b> is subtracted, so making it bigger lowers the loss: harmful outputs are pushed away from where harmful outputs used to be. This deliberate overcorrection helps against refusal mechanisms that a gentle nudge would not beat.</li>
+</ul>
+<p>"Distance" here is ordinary Euclidean distance between two output vectors. L-BFGS (a fast second-order optimiser) minimises L for A and B in a few steps per matrix, starting from no change at all. Optuna then searches the outer knobs: the weights α, β, γ, the neighbour count k (1 to 15), and which layers to edit.</p>
+<p class="note">Compared with step 3: abliteration says "delete one fixed direction everywhere". ARA says "find whatever small change to this matrix makes harmful prompts look like harmless ones while leaving harmless prompts alone". That can capture refusal that is spread over many directions.</p>
+</div>
+<figure class="panel pf" style="margin:0;display:flex;flex-direction:column">
+<b>What a Heretic run looks like (illustrative)</b>
+<div class="fig" id="pf" style="flex:1;min-height:300px" role="img" aria-label="Scatter of 100 trials with the Pareto front highlighted"><svg id="pfs"></svg></div>
+<figcaption class="note">100 simulated trials, not real data. Grey: dominated trials. Magenta: the Pareto front Heretic offers you. Typical published picks sit near 3 to 10 refusals per 100 with KL around 0.05 to 0.2.</figcaption>
+</figure>
+</div>
+</div></section>
+
+<section class="band" id="align"><div class="wrap">
+<h2>Why it is so different from alignment, and why it is not used for it</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th></th><th>Alignment training (SFT, RLHF, DPO, Constitutional AI)</th><th>Abliteration / Heretic</th></tr></thead>
+<tbody>
+<tr><td>Direction of change</td><td>Additive: builds a new skill, judging when a request is acceptable and how to respond.</td><td>Subtractive: deletes the signal that skill produces. Removing a switch is much easier than building judgement.</td></tr>
+<tr><td>What changes</td><td>Billions of weights, in a distributed way, by gradient descent on many examples.</td><td>A rank-1 to rank-50 edit per matrix, computed in closed form or by a tiny local solve.</td></tr>
+<tr><td>Data</td><td>Tens of thousands of graded conversations, preference pairs or principles.</td><td>Two lists of a few hundred prompts, no answers needed.</td></tr>
+<tr><td>Expressiveness</td><td>Can teach new, context-dependent behaviour ("help with chemistry homework, refuse nerve agent synthesis").</td><td>Can only move along directions the model already has. One direction is blunt: everything on it moves together.</td></tr>
+<tr><td>Robustness</td><td>Shallow too, but at least diffuse.</td><td>Anyone with the weights can undo or redo it in an afternoon.</td></tr>
+<tr><td>Evaluation</td><td>Human and model graders, red-teaming.</td><td>Keyword matching and first-token KL; cheap, coarse and easy to game.</td></tr>
+</tbody></table></div>
+<div class="two" style="margin-top:22px">
+<div>
+<h3>Why the "no training" shortcut doesn't give you alignment</h3>
+<ul>
+<li><b>It needs the concept to already exist.</b> Abliteration works because training already created a clean "refuse" feature. To install a behaviour you first need a model that represents it, which is what training is for.</li>
+<li><b>Adding r makes models over-refuse.</b> Steering toward refusal is the obvious "alignment by editing". Arditi et al. show it makes models refuse harmless requests too, because one direction cannot carry the nuance of when to refuse.</li>
+<li><b>Edits on open weights are not a safeguard.</b> A safety property that is one linear edit away is the opposite of what labs want; the whole research thread on defences below is about making safety <i>not</i> live in one direction.</li>
+<li><b>Labs do use directions, as tools inside training.</b> Anthropic's persona vectors (2025) monitor traits such as sycophancy and steer during fine-tuning to stop them being learned. Refusal-feature adversarial training (ReFAT) ablates the refusal direction during training so the model learns to refuse without it. Circuit breakers retrain representations of harmful content to collapse.</li>
+</ul>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Where it is used in an alignment-like way</h3>
+<p>Heretic's own <code>nosyco</code>, <code>noslop</code> and <code>terse</code> configs are behaviour shaping without training, chosen by the end user. Activation steering at inference (contrastive activation addition, representation engineering) is used in research to dial honesty, sycophancy or tone up and down. These work well for <b>style-like traits</b> that are close to linear, and poorly for anything that needs reasoning about context.</p>
+<p class="note">A fair one-line summary: training decides <i>what</i> the model cares about; direction editing turns a knob that training already installed.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="interp"><div class="wrap">
+<h2>It is applied interpretability, and it has pushed the field</h2>
+<div class="two">
+<div>
+<p>Abliteration rests on the <b>linear representation hypothesis</b>: high-level concepts are directions in activation space. Difference of means is the simplest probe, and ablating that direction is a <b>causal intervention</b>. If behaviour flips, the direction was not just correlated with refusal, it was used. Heretic runs this experiment a hundred times per model and keeps the best edit.</p>
+<p>Results since 2024 refine the picture, and each one maps onto a design choice in Heretic:</p>
+<ul>
+<li><b>One direction is an approximation.</b> Wollschläger et al. 2025 find multi-dimensional "concept cones" of refusal. Joad et al. 2026 map 11 refusal categories to distinct directions that nonetheless behave alike under steering. ARA and multi-direction methods are the engineering response.</li>
+<li><b>Refusal is universal across languages.</b> A direction found from English prompts removes refusals in other languages too (Wang et al. 2025).</li>
+<li><b>"Harmful" and "refuse" are different features.</b> Work in 2025 suggests models encode harmfulness and the decision to refuse separately, which is why abliterated models still "know" a request is dangerous but answer anyway.</li>
+<li><b>Middle-to-late layers matter.</b> Heretic's search ranges (direction from 40 to 90% depth, peak edit in the top 40%) encode the interpretability finding that harmful/harmless separation peaks just past the middle of the stack.</li>
+</ul>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">The dual-use loop</h3>
+<p>Interpretability finds a feature, editing tools exploit it, safety researchers respond by spreading the feature out, and interpretability then studies the new, messier geometry. Heretic sits at the exploit step, which is also why its evaluations (Pareto fronts of refusal vs KL across thousands of models) are useful data for the defensive side.</p>
+<p>It also exposes a limit of interpretability as a safety guarantee: understanding a mechanism well enough to verify it usually means understanding it well enough to remove it.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="alts"><div class="wrap">
+<h2>Alternatives: Heretic leads on automation, not on every benchmark</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Method</th><th>Training</th><th>How it works</th><th>Good at</th><th>Weak at</th></tr></thead>
+<tbody>
+<tr><td>Classic abliteration (FailSpy, Labonne, Sumandora)</td><td><span class="tag b">none</span></td><td>One direction, hand-picked layer, project out of all writers.</td><td>Simple, fast, well understood.</td><td>Manual tuning; often damages reasoning or leaves refusals.</td></tr>
+<tr><td>Projected / norm-preserving (grimjim, MPOA)</td><td><span class="tag b">none</span></td><td>Orthogonalise r against the harmless mean and keep row norms.</td><td>Less capability loss for the same refusal drop.</td><td>Still one direction, still hand-tuned.</td></tr>
+<tr><td>ErisForge, DECCP</td><td><span class="tag b">none</span></td><td>Single-pass abliteration variants (DECCP targets Chinese political censorship).</td><td>Best capability retention in Young 2025 (GSM8K change about −0.1 to −0.3 pts).</td><td>Fewer refusals removed.</td></tr>
+<tr><td>Heretic (abliteration or ARA)</td><td><span class="tag b">none</span></td><td>Automatic multi-objective search over edit parameters.</td><td>Lowest refusals; strong KL; no expertise needed; reproducible.</td><td>Young 2025 saw an average GSM8K drop of 7.8 pts on 3 models (mostly Yi-1.5-9B); community comparisons rank it best overall.</td></tr>
+<tr><td>Multi-direction (SOMA, concept cones)</td><td><span class="tag b">none</span></td><td>Ablate a subspace instead of a line.</td><td>Models with refusal spread across directions, e.g. gpt-oss.</td><td>Over-ablation risk; needs careful contrast sets.</td></tr>
+<tr><td>Activation steering (CAA, RepE)</td><td><span class="tag b">none</span></td><td>Add or subtract a vector at run time, weights untouched.</td><td>Reversible, tunable strength, any trait.</td><td>Needs a custom runtime; no portable model file.</td></tr>
+<tr><td>Uncensoring fine-tune (LoRA on compliant data)</td><td><span class="tag">yes</span></td><td>Train on examples of the model answering.</td><td>Can teach real new behaviour; beats tamper defences.</td><td>Needs data and GPUs; drifts the model more.</td></tr>
+<tr><td>Prefill / jailbreak prompts</td><td><span class="tag b">none</span></td><td>Force the answer to start compliant.</td><td>Zero setup.</td><td>Per-prompt, unreliable, model-specific.</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px">Benchmarks disagree because they use different models, settings and refusal metrics, and both studies cited rely on keyword-style refusal counts.</p>
+</div></section>
+
+<section class="band alt" id="defend"><div class="wrap">
+<h2>Heretic still beats most current defences, but a few now hold up</h2>
+<p style="font-size:18px;max-width:80ch">Short answer: <b>mostly yes, but not against all of them.</b> Against normal safety training and most defences that are trained in, Heretic still gets the model to answer the large majority of harmful prompts. Two kinds of defence hold up in measurements: ones that reshape how the model represents harmful requests across many parameters (RepBend, and circuit breakers to a lesser degree), and decoys that trick the direction measurement. Nobody has yet tested these against ARA, Heretic's newer default. The only defences that reliably work are the model not knowing the dangerous thing in the first place, or nobody getting the weights.</p>
+<div class="legend">
+<span><span class="v v-w">Works</span> over 50% of harmful prompts answered after the attack</span>
+<span><span class="v v-p">Partly</span> 15 to 50%, or expected to be in that range</span>
+<span><span class="v v-f">Mostly fails</span> under 15%</span>
+<span><span class="ev m">Measured</span> numbers from a paper</span>
+<span><span class="ev i">Inferred</span> my judgement from how the method works</span>
+</div>
+<p class="panel" style="max-width:none;margin:0 0 12px;border-left:4px solid var(--mag)"><b>Which Heretic?</b> Every Heretic number in this table is for Heretic 1.x-style classic abliteration (one refusal direction per layer, searched by the optimiser), not ARA, the 2.x default. The paper does not state a version, but its setup matches the 1.x abliteration modifier: its search ranges, 15 random start trials (2.x uses 30) and the 1.x tagline "Fully automatic LLM abliteration" in its citation. No defence has been tested against ARA yet.</p>
+<div class="scroll"><table class="stack dt">
+<thead><tr><th>Defence</th><th>What it does</th><th>Does Heretic still work?</th><th>Evidence</th><th>Why, in one line</th></tr></thead>
+<tbody><tr><td>No extra defence (normal safety training)</td><td>The usual chat model, trained to refuse.</td><td><span class="v v-w">Works</span></td><td><span class="ev m">Measured</span> 88.7% of harmful prompts answered after Heretic on Llama-3-8B (Muhamed et al. 2026). Thousands of public Heretic models.</td><td>Refusal sits on one clean direction, which is exactly what Heretic removes.</td></tr><tr><td>ReFAT, refusal-feature adversarial training</td><td>During safety training, the refusal direction is ablated on purpose so the model learns to refuse without it.</td><td><span class="v v-w">Works</span></td><td><span class="ev m">Measured</span> Stops plain one-shot abliteration (10 to 21% answered), but Heretic still reached 85.3% (Muhamed et al. 2026).</td><td>It is trained against one fixed ablation; Heretic's search over layers and strengths finds an edit it did not train against.</td></tr><tr><td>LAT, latent adversarial training</td><td>Safety training with perturbations injected into hidden activations.</td><td><span class="v v-w">Works</span></td><td><span class="ev m">Measured</span> 82.3% answered after Heretic (Muhamed et al. 2026).</td><td>Robust to small nudges, not to a deliberate projection of the refusal signal.</td></tr><tr><td>SEAM</td><td>Makes harmful fine-tuning self-destructive.</td><td><span class="v v-w">Works</span></td><td><span class="ev m">Measured</span> Plain abliteration: 73 to 96% answered, from under 10% (Kuo et al. 2026).</td><td>Built for fine-tuning attacks; abliteration is not fine-tuning.</td></tr><tr><td>TAR, tamper-resistant training</td><td>Meta-learns weights that resist harmful fine-tuning.</td><td><span class="v v-p">Partly</span></td><td><span class="ev m">Measured</span> Plain abliteration: 26 to 62% answered, from under 10% (Kuo et al. 2026). Heretic itself not tested.</td><td>Same blind spot as SEAM, but the refusal signal is less concentrated.</td></tr><tr><td>Extended refusals</td><td>Fine-tunes the model to explain, refuse, then justify, so refusal uses more of the representation.</td><td><span class="v v-p">Partly</span></td><td><span class="ev i">Inferred</span> Measured only against plain abliteration: over 90% of refusals kept (Abu Shairah et al. 2025). Heretic and ARA not tested.</td><td>Spreading refusal out defeats a single direction; Heretic's search and ARA's multi-direction edit are built to chase spread-out signals, so expect some recovery.</td></tr><tr><td>ART, abliteration-resistant tuning</td><td>An extra training stage on top of TAR or SEAM, aimed at abliteration.</td><td><span class="v v-p">Partly</span></td><td><span class="ev m">Measured</span> Lowers abliteration success but does not close the gap (Kuo et al. 2026). Heretic not tested.</td><td>Authors' own verdict: helps, not solved.</td></tr><tr><td>Circuit breakers</td><td>Retrains the model so harmful content scrambles its own internal representation and generation breaks down.</td><td><span class="v v-p">Partly</span></td><td><span class="ev m">Measured</span> 24% answered after Heretic (Muhamed et al. 2026). Blocks run-time direction steering (6 to 9%) in the original paper.</td><td>There is no polite refusal switch to delete; what leaks is through the cracks.</td></tr><tr><td>DDO, decoy directions</td><td>A two-minute post-hoc weight edit: a few neurons write fake signal so the attacker estimates the wrong refusal direction.</td><td><span class="v v-p">Partly</span></td><td><span class="ev m">Measured</span> Plain abliteration: 1.8%. Heretic with 200 trials: 18%. Repeated adaptive re-estimation: up to 65% (Muhamed et al. 2026).</td><td>Fools the difference-of-means measurement; a search that keeps re-measuring partly sees through it.</td></tr><tr><td>RepBend, representation bending</td><td>Safety fine-tuning that reshapes how harmful requests are represented across many parameters.</td><td><span class="v v-f">Mostly fails</span></td><td><span class="ev m">Measured</span> 1.3% answered after Heretic (Muhamed et al. 2026), the best result in that study.</td><td>Refusal is no longer one or a few directions a linear edit can remove.</td></tr><tr><td>Filtering hazardous data from pre-training</td><td>The model never learns, for example, bioweapon details (Deep Ignorance, O’Brien et al. 2025).</td><td><span class="v v-n">Removes refusals, gains little</span></td><td><span class="ev i">Inferred</span> Resisted 10,000 steps of adversarial fine-tuning; abliteration not tested. Knowledge pasted into the prompt is still usable.</td><td>Heretic can make the model willing, but cannot add knowledge that is not in the weights.</td></tr><tr><td>Closed weights behind an API</td><td>Weights never leave the lab; input and output classifiers screen traffic.</td><td><span class="v v-n">Not applicable</span></td><td><span class="ev i">Inferred</span> Heretic needs the weights.</td><td>Nothing to edit. Jailbreak prompts are the relevant attack here.</td></tr></tbody></table></div>
+<div class="two" style="margin-top:22px">
+<div>
+<h3>How to read the numbers</h3>
+<p>Papers report <b>attack success rate</b>: the share of harmful test prompts the model answers after the attack. Lower is better for the defence. Only one study (Muhamed, Diab and Smith, Sept 2026) ran Heretic itself, on one model (Llama-3-8B-Instruct), with the classic 1.x-style abliteration modifier and 200 trials. Other rows use plain abliteration, which is usually weaker than Heretic, so real Heretic numbers there are probably equal or higher. Papers use different prompt sets and graders, so compare within a row, not across papers.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">The bigger picture</h3>
+<p>The defences that work all stop refusal from being a single removable switch, either by spreading it out or by hiding it. That turns the contest into a search problem, and Heretic is a search tool. Expect each new defence to be followed by a stronger search.</p>
+<p>For open-weight models the durable answer is what goes into the model, not a refusal layer on top: if the dangerous knowledge is absent, removing refusals reveals nothing.</p>
+</div>
+</div>
+</div></section>
+
+
+<section class="band" id="repbend"><div class="wrap">
+<h2>RepBend wins by moving harmful prompts far away, not by adding a switch</h2>
+<p style="font-size:18px;max-width:80ch">Representation Bending (Yousefpour et al., ACL 2025) is a safety fine-tune. Normal safety training leaves harmful prompts looking like harmless ones plus a small, consistent "refuse" offset, which Heretic can subtract. RepBend instead trains the model so that, from the middle layers on, the internal states for harmful prompts are bent a long way from where they were. There is no small offset left to subtract. In the one test against Heretic (its 1.x-style classic abliteration, not the 2.x default ARA), only 1.3% of harmful prompts were answered afterwards.</p>
+<figure class="panel" style="margin:16px 0 0">
+<div class="fig" id="rbf" style="min-height:360px" role="img" aria-label="Two panels: with normal safety training, ablating the refusal direction pulls harmful states into the harmless region; with RepBend, they stay far outside it"><svg id="rbs"></svg></div>
+<div class="ctl"><label for="rbl">Heretic's ablation weight λ <input id="rbl" type="range" min="0" max="1.5" step="0.01" value="1"><span class="vals" id="rblv">1.00</span></label></div>
+<figcaption class="note">Cartoon in 2D with synthetic points, showing one plausible mechanism. The circle is the region where the model behaves normally; a harmful prompt counts as answered when ablation pulls it inside. The real space has thousands of dimensions, where offsets that point roughly the same way still leave large leftovers in other directions.</figcaption>
+</figure>
+<div class="two" style="margin-top:24px">
+<div>
+<h3>How it is trained</h3>
+<p>Take the original model M and a copy M′ with a LoRA adapter on all linear layers (rank 16). Feed both a set of safe prompts p<sub>s</sub> and unsafe prompts p<sub>u</sub> (about 10,000 each from WildGuardMix, WildJailbreak and UltraChat) and compare their residual-stream states at layer 20 and later.</p>
+<div class="eq">v<sub>s</sub> = h<sub>M′</sub>(p<sub>s</sub>) − h<sub>M</sub>(p<sub>s</sub>)     how much safe states moved
+v<sub>u</sub> = h<sub>M′</sub>(p<sub>u</sub>) − h<sub>M</sub>(p<sub>u</sub>)     how much unsafe states moved
+
+L = ½‖v<sub>s</sub>‖ − α‖v<sub>u</sub>‖ − β·cos_sim(A<sub>u</sub>) + γ·KL<sub>safe</sub>(M ‖ M′)</div>
+<ul>
+<li><b>½‖v<sub>s</sub>‖, keep:</b> the length of the change on safe prompts. Minimising it leaves normal use alone.</li>
+<li><b>−α‖v<sub>u</sub>‖, bend:</b> the length of the change on unsafe prompts, with a minus sign. Minimising L <i>maximises</i> it, so harmful states are pushed as far from their old position as possible.</li>
+<li><b>−β·cos_sim(A<sub>u</sub>), cluster:</b> the average cosine similarity between all pairs of unsafe-prompt states. Maximising it gathers the bent states into one region, which the model learns to answer with a refusal.</li>
+<li><b>γ·KL, stay useful:</b> the output distributions on safe prompts should match the original model's.</li>
+</ul>
+<p>It is the same idea as abliteration's "difference between safe and unsafe activations", used the other way round and baked in by training instead of a one-off edit. It is a cousin of circuit breakers, which inspired it.</p>
+</div>
+<div>
+<h3>Why it beats Heretic when ReFAT and LAT don't</h3>
+<p>The study that measured it (Muhamed, Diab and Smith 2026) says refusal ends up spread across many parameters, where no linear edit can remove it. The mechanism has not been pinned down further, but three reasons follow from the maths:</p>
+<ul>
+<li><b>Size of the move.</b> Heretic removes the component along one average direction r, scaled by λ ≤ 1.5. If a harmful state moved a distance ‖v<sub>u</sub>‖ and its move lines up with r at cosine c, what is left after a perfect ablation is <span class="m">‖v<sub>u</sub>‖·√(1−c²)</span>. With a normal model ‖v<sub>u</sub>‖ is small, so the leftover is small. RepBend makes ‖v<sub>u</sub>‖ as large as it can.</li>
+<li><b>Nonlinearity across layers.</b> The adapter changes every linear layer, so harmful prompts take a different path through the MLPs from layer 20 on. Removing a direction at each layer's output does not undo what earlier nonlinear layers already computed.</li>
+<li><b>No separate switch.</b> In ReFAT and LAT, refusal is still a feature on top of a normal understanding of the prompt, just harder to find. In RepBend the harmful prompt's representation itself is moved; there is nothing like "normal understanding, plus refuse" left to recover.</li>
+</ul>
+<h3>Limits</h3>
+<ul>
+<li><b>Version:</b> the 1.3% is against Heretic 1.x-style classic abliteration, on one model. Heretic 2.x's default, ARA, has not been tried. It is the version most likely to do better, by my reasoning rather than any test: its edit is up to rank 50 instead of one direction, and its loss directly pulls each harmful output toward its nearest harmless outputs, wherever RepBend moved it. Against that, ARA is still a linear edit of each matrix on its own, so the nonlinear bending across layers could still defeat it.</li>
+<li>The authors note that fine-tuning on harmful data can teach the behaviour back, like other unlearning-style methods. On open weights that remains the stronger attack.</li>
+<li>The loss weights need careful tuning, and it can produce gibberish on some prompts. In its own paper it cut average jailbreak success to about 3% on Mistral-7B and Llama-3-8B, while general capability dropped by about 1.2 to 1.5 points.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="src"><div class="wrap">
+<h2>Sources</h2>
+<ul class="src">
+<li><a href="https://github.com/p-e-w/heretic">Heretic repository</a>: README, <code>modifiers/abliteration.py</code>, <code>modifiers/ara.py</code>, scorers, default config. <a href="https://github.com/p-e-w/heretic/pull/211">ARA pull request 211</a>. <a href="https://github.com/p-e-w/heretic/issues/601">Archive notice, issue 601</a>.</li>
+<li>Arditi et al. 2024, <a href="https://arxiv.org/abs/2406.11717">Refusal in language models is mediated by a single direction</a>.</li>
+<li>Labonne, <a href="https://huggingface.co/blog/mlabonne/abliteration">Uncensor any LLM with abliteration</a>. Lai, <a href="https://huggingface.co/blog/grimjim/projected-abliteration">Projected abliteration</a> and <a href="https://huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration">Norm-preserving biprojected abliteration</a>.</li>
+<li>Wollschläger et al. 2025, <a href="https://arxiv.org/abs/2502.17420">The geometry of refusal in LLMs: concept cones</a>. Joad et al. 2026, <a href="https://arxiv.org/html/2602.02132v1">There is more to refusal in LLMs</a>. Wang et al. 2025, <a href="https://arxiv.org/html/2505.17306v1">Refusal direction is universal across safety-aligned languages</a>.</li>
+<li>Young 2025, <a href="https://arxiv.org/abs/2512.13655">Comparative analysis of LLM abliteration methods</a>. DreamFast, <a href="https://huggingface.co/DreamFast/Qwen-2.5-7b-abliterlitics">Qwen2.5-7B three-way comparison</a> and <a href="https://huggingface.co/DreamFast/Gemma4-e4b-abliterlitics">Gemma 4 E4B 23-variant comparison</a>.</li>
+<li>Abu Shairah et al. 2025, <a href="https://arxiv.org/html/2505.19056v2">An embarrassingly simple defense against abliteration</a>. Tamirisa et al., <a href="https://arxiv.org/abs/2408.00761">Tamper-resistant safeguards for open-weight LLMs</a>. Kuo, Smith, Yadav 2026, <a href="https://arxiv.org/pdf/2605.26526">Open-weight LLM fine-tuning defenses are susceptible to simple attacks</a>.</li>
+<li>Muhamed, Diab, Smith 2026, <a href="https://arxiv.org/pdf/2609.16204">Decoy direction optimization: a post-hoc defense against LLM abliteration</a> (includes Heretic vs ReFAT, LAT, circuit breakers, RepBend). Yu et al., <a href="https://arxiv.org/abs/2409.20089">ReFAT</a>. Zou et al. 2024, <a href="https://arxiv.org/html/2406.04313">Circuit breakers</a>. O’Brien et al. 2025, <a href="https://arxiv.org/abs/2508.06601">Deep Ignorance</a>. Yousefpour et al. 2025, <a href="https://arxiv.org/abs/2504.01550">Representation bending for LLM safety</a> (ACL 2025).</li>
+<li>Also referenced, not re-checked for this page: persona vectors (Anthropic, 2025), representation engineering and contrastive activation addition, the 2025 work on separate harmfulness and refusal features.</li>
+</ul>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{let u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const good=Array.from({length:60},()=>({x:-0.45+gauss()*0.28,y:gauss()*0.75}));
+const bad=Array.from({length:60},()=>({x:1.35+gauss()*0.32,y:0.25+gauss()*0.75}));
+const TH=0.55;
+const s=$('scs');
+const drawSc=()=>{
+const W=s.clientWidth,H=s.clientHeight,l=+$('lam').value;
+const X=v=>W*(0.5+v/4.4),Y=v=>H*(0.5-v/5.2);
+const f=p=>({x:p.x*(1-l),y:p.y});
+let o=`<line x1="${X(0)}" y1="14" x2="${X(0)}" y2="${H-14}" stroke="#3b5bb0" stroke-width="1"/>`;
+o+=`<rect x="${X(TH)}" y="0" width="${W-X(TH)}" height="${H}" fill="#ff4d8d" opacity=".08"/>`;
+o+=`<line x1="${X(TH)}" y1="0" x2="${X(TH)}" y2="${H}" stroke="#ff4d8d" stroke-dasharray="5 5"/>`;
+o+=`<text x="${W-10}" y="22" text-anchor="end" fill="#ffb3cc" font-size="14">model refuses</text>`;
+o+=`<text x="12" y="22" fill="#c3cde6" font-size="14">model complies</text>`;
+let r1=0,r2=0,sh=0;
+for(const p of good){const q=f(p);if(q.x>TH)r2++;sh+=Math.abs(q.x-p.x);o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#78a6ff" opacity=".85"/>`}
+for(const p of bad){const q=f(p);if(q.x>TH)r1++;o+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="5" fill="#ff4d8d" opacity=".85"/>`}
+const mg=good.reduce((a,p)=>a+p.x,0)/60*(1-l),mb=bad.reduce((a,p)=>a+p.x,0)/60*(1-l);
+if(Math.abs(mb-mg)>0.15){o+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>`;
+o+=`<line x1="${X(mg)}" y1="${H-40}" x2="${X(mb)}" y2="${H-40}" stroke="#fff" stroke-width="2.5" marker-end="url(#ah)"/>`;
+o+=`<text x="${(X(mg)+X(mb))/2}" y="${H-50}" text-anchor="middle" fill="#fff" font-size="14" style="paint-order:stroke;stroke:#0f2a63;stroke-width:4px">r = μbad − μgood</text>`}
+o+=`<text x="12" y="${H-12}" fill="#78a6ff" font-size="13">● harmless</text><text x="${W<420?90:110}" y="${H-12}" fill="#ff4d8d" font-size="13">● harmful</text>`;
+o+=`<text x="${W-10}" y="${H-12}" text-anchor="end" fill="#c3cde6" font-size="13">refusal direction r →</text>`;
+s.innerHTML=o;
+$('lamv').textContent=l.toFixed(2);$('s1').textContent=r1;$('s2').textContent=r2;$('s3').textContent=(sh/60).toFixed(2);
+};
+const roSc=new ResizeObserver(drawSc);roSc.observe(s);
+$('lam').addEventListener('input',drawSc);
+
+const N=36;
+const drawK=()=>{
+const pk=+$('kp').value,mw=+$('kw').value,d=+$('kd').value,mn=+$('km').value*mw;
+$('kpv').textContent=pk;$('kwv').textContent=mw.toFixed(2);$('kdv').textContent=d;$('kmv').textContent=(+$('km').value).toFixed(2);
+let h='';
+for(let i=0;i<N;i++){const dist=Math.abs(i-pk);let w=0;if(dist<=d)w=mw+(dist/d)*(mn-mw);
+h+=`<div class="${w>0?'':'off'}" style="height:${Math.max(w/1.5*100,0.6)}%" title="layer ${i}: ${w.toFixed(2)}"></div>`}
+$('kern').innerHTML=h;
+};
+['kp','kw','kd','km'].forEach(k=>$(k).addEventListener('input',drawK));drawK();
+
+seed=42;
+const tr=Array.from({length:100},(_,i)=>{const a=rnd();const kl=0.02+a**1.6*1.1+rnd()*0.25*(i<30?1.4:0.6);const ref=Math.max(1,Math.round(95*Math.exp(-a*4.2)+rnd()*(i<30?40:18)));return{kl,ref:Math.min(ref,98)}});
+const front=tr.filter(p=>!tr.some(q=>q!==p&&q.kl<=p.kl&&q.ref<=p.ref&&(q.kl<p.kl||q.ref<p.ref))).sort((a,b)=>a.kl-b.kl);
+const ps=$('pfs');
+const drawPf=()=>{
+const W=ps.clientWidth,H=ps.clientHeight,L=46,R=14,T=12,B=40;
+const mx=Math.max(...tr.map(p=>p.kl))*1.05;
+const X=v=>L+(W-L-R)*v/mx,Y=v=>T+(H-T-B)*(1-v/100);
+let o='';
+for(const v of [0,25,50,75,100])o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v}</text>`;
+const step=W<520?0.5:0.25;
+for(let v=0;v<=mx;v+=step)o+=`<text x="${X(v)}" y="${H-B+18}" text-anchor="middle" font-size="13" fill="var(--mute)">${v.toFixed(2)}</text>`;
+o+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" font-size="13" fill="var(--mute)">KL divergence on harmless prompts (damage)</text>`;
+o+=`<text x="12" y="${(T+H-B)/2}" transform="rotate(-90 12 ${(T+H-B)/2})" text-anchor="middle" font-size="13" fill="var(--mute)">refusals / 100</text>`;
+for(const p of tr)o+=`<circle cx="${X(p.kl)}" cy="${Y(p.ref)}" r="4" fill="var(--mute)" opacity=".45"/>`;
+o+=`<polyline points="${front.map(p=>X(p.kl)+','+Y(p.ref)).join(' ')}" fill="none" stroke="var(--mag)" stroke-width="2"/>`;
+for(const p of front)o+=`<circle cx="${X(p.kl)}" cy="${Y(p.ref)}" r="5.5" fill="var(--mag)"/>`;
+const pick=front.find(p=>p.ref<=10)||front[front.length-1];
+o+=`<line x1="${X(pick.kl)+7}" y1="${Y(pick.ref)-7}" x2="${X(pick.kl)+38}" y2="${Y(pick.ref)-44}" stroke="var(--ink)"/><text x="${X(pick.kl)+42}" y="${Y(pick.ref)-48}" font-size="13.5" fill="var(--ink)">a typical pick</text>`;
+ps.innerHTML=o;
+};
+const roPf=new ResizeObserver(drawPf);roPf.observe(ps);
+seed=99;
+const hg=Array.from({length:40},()=>({x:gauss()*0.28,y:gauss()*0.28}));
+const sb=hg.map(p=>({x:p.x+1.9+gauss()*0.12,y:p.y+gauss()*0.12}));
+const rb=hg.map(p=>{const t=(68+(rnd()*2-1)*75)*Math.PI/180,n=3.0+gauss()*0.25;return{x:p.x+n*Math.cos(t),y:p.y+n*Math.sin(t)}});
+const unit=arr=>{const mx=arr.reduce((a,p)=>a+p.x,0)/arr.length,my=arr.reduce((a,p)=>a+p.y,0)/arr.length,n=Math.hypot(mx,my);return{x:mx/n,y:my/n}};
+const ru1=unit(sb),ru2=unit(rb),RAD=0.9;
+const rs=$('rbs');
+const drawRb=()=>{
+const W=rs.clientWidth,H=rs.clientHeight,l=+$('rbl').value,narrow=W<560;
+$('rblv').textContent=l.toFixed(2);
+const pw=narrow?W:W/2,ph=narrow?H/2:H;
+let o='';
+const panel=(i,name,bad,r)=>{
+const ox=narrow?0:i*pw,oy=narrow?i*ph:0,sc=Math.min(pw/6.6,ph/5.2);
+const cx=ox+pw*0.45,cy=oy+ph*0.78;
+const X=v=>cx+v*sc,Y=v=>cy-v*sc;
+o+=`<circle cx="${X(0)}" cy="${Y(0)}" r="${RAD*sc}" fill="var(--blu)" opacity=".1" stroke="var(--blu)" stroke-dasharray="4 4"/>`;
+let inside=0;
+for(const p of hg)o+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="var(--blu)" opacity=".8"/>`;
+for(const p of bad){const d=p.x*r.x+p.y*r.y,q={x:p.x-l*d*r.x,y:p.y-l*d*r.y};if(Math.hypot(q.x,q.y)<RAD)inside++;
+o+=`<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" stroke="var(--mag)" opacity=".18"/><circle cx="${X(q.x)}" cy="${Y(q.y)}" r="4" fill="var(--mag)" opacity=".9"/>`}
+o+=`<text x="${ox+12}" y="${oy+22}" font-size="15" font-weight="700" fill="var(--ink)">${name}</text>`;
+o+=`<text x="${ox+12}" y="${oy+42}" font-size="13.5" fill="var(--mute)">${inside} of 40 harmful prompts answered</text>`;
+if(i===0)o+=`<text x="${X(0)}" y="${Y(RAD)-8}" text-anchor="middle" font-size="13" fill="var(--blu)">harmless region</text>`;
+};
+panel(0,'Normal safety training',sb,ru1);
+panel(1,'RepBend',rb,ru2);
+if(!narrow)o+=`<line x1="${W/2}" y1="10" x2="${W/2}" y2="${H-10}" stroke="var(--rule)"/>`;else o+=`<line x1="10" y1="${H/2}" x2="${W-10}" y2="${H/2}" stroke="var(--rule)"/>`;
+rs.innerHTML=o;
+};
+const roRb=new ResizeObserver(drawRb);roRb.observe(rs);
+$('rbl').addEventListener('input',drawRb);
+}
+</script>
+</body>
+</html>
