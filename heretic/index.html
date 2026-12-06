@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heretic explained</title>
+<title>Heretic explained · Explained Properly</title>
 <meta name="description" content="How Heretic removes refusals from open-weight language models: the maths, why it is not alignment, and which defences hold up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:ital,wght@0,400;0,500;0,700;1,400&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:70ch}
 <header class="band top">
 <div class="wrap hero">
 <div>
-<p style="margin:0 0 14px;font-size:14px"><a href="../">&larr; All explanations</a></p>
+<p style="margin:0 0 14px;font-size:14px"><a href="../">&larr; Explained Properly</a></p>
 <h1>Heretic removes a behaviour by deleting one direction inside the model</h1>
 <p class="lede">Safety training teaches a model to notice "this request is harmful" and to write that notice into its internal state as a roughly linear signal. Heretic measures that signal from a few hundred contrasting prompts, edits the weights so the model can no longer write it, and uses an optimizer to find the edit that removes the most refusals for the least collateral damage. No gradient training on the model, just linear algebra plus a search.</p>
 <p class="verdict">In short: it is an interpretability result turned into an editing tool. It is easy because it only removes a switch that alignment built; building good judgement is the hard part, and this method cannot do that.</p>

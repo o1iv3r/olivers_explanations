@@ -1,6 +1,6 @@
-# Oliver's Explanations
+# Explained Properly
 
-A small collection of standalone HTML explainers on topics I wanted to understand properly: AI, maths, climate and more.
+A series by Oliver: a small collection of standalone HTML explainers on topics I wanted to understand properly: AI, maths, climate and more.
 
 Live site: https://o1iv3r.github.io/olivers_explanations/
 
