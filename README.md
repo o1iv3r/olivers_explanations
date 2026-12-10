@@ -9,6 +9,7 @@ Live site: https://o1iv3r.github.io/olivers_explanations/
 | Topic | Page |
 | --- | --- |
 | AI | [Heretic explained](https://o1iv3r.github.io/olivers_explanations/heretic/) |
+| AI | [SynthID-Text explained](https://o1iv3r.github.io/olivers_explanations/synthid/) |
 
 ## Adding a new explanation
 

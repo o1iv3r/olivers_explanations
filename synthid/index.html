@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynthID-Text explained · Explained Properly</title>
+<meta name="description" content="How SynthID-Text watermarks LLM output with tournament sampling: g-values, keys, why quality is preserved, how detection works, and where vLLM stands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:ital,wght@0,400;0,500;0,700;1,400&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Same visual system as the other explainers: grey band, white panels, magenta = watermark, blue = ordinary text */
+:root{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--mute:#5f6368;--band:#f1f3f4;--mag:#e0115f;--magd:#c40d52;--blu:#1d5fd6;--panel:#f4f5f6;--rule:#dadce0;--hl:#fff0f5;--grey:#b8bcc2}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:800;margin-bottom:14px}
+h3{font-size:19px;font-weight:700;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--ink);text-decoration-color:#9aa0a6;text-underline-offset:2px}a:hover{color:var(--mag)}
+code,.m{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);border-bottom:1px solid var(--rule)}
+.top a{color:var(--magd)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.lede{font-size:18px;color:#3c4043;margin-top:16px}
+.verdict{margin-top:18px;border-left:3px solid var(--mag);padding:2px 0 2px 14px}
+.figbox{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;font-size:15px}
+.ctl label{display:flex;align-items:center;gap:10px;flex:1 1 230px}
+input[type=range]{flex:1;accent-color:var(--mag);height:40px}
+input[type=number]{width:7em;font:inherit;padding:6px 8px;border:1px solid var(--rule);border-radius:6px}
+button{font:600 15px "Red Hat Text",sans-serif;padding:8px 14px;border-radius:6px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;min-height:40px}
+button.pri{background:var(--ink);color:#fff}
+button:hover{border-color:var(--mag)}
+.vals{font-family:"Red Hat Mono",monospace;font-size:13px;white-space:nowrap;min-width:3.2em;text-align:right}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--panel);border-radius:6px;padding:8px 10px}
+.panel .stat{background:#fff}
+.stat b{display:block;font:800 24px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.stat span{font-size:13.5px;color:var(--mute)}
+.nav{display:flex;justify-content:safe center;gap:6px 26px;overflow-x:auto;padding:16px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);font-size:16px}
+.nav a{flex:none;text-decoration:none;font-weight:700;font-family:"Red Hat Display",system-ui,sans-serif}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.panel{background:var(--panel);border-radius:10px;padding:18px 20px}
+.alt{background:var(--panel)}
+.alt .panel{background:var(--bg)}
+.eq{font-family:"Red Hat Mono",monospace;background:var(--hl);border-radius:6px;padding:10px 14px;margin:8px 0 14px;overflow-x:auto;white-space:pre;font-size:15px;line-height:1.7}
+.eq b{color:var(--mag);font-weight:500}
+.chart{width:100%;display:block}
+.chart text{font-family:"Red Hat Text",sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:8px 0 4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-family:"Red Hat Display",sans-serif;font-weight:700;font-size:14.5px;border-bottom:2px solid var(--ink)}
+.gt td,.gt th{text-align:center;font-family:"Red Hat Mono",monospace;font-size:14px;padding:5px 4px}
+.gt td:first-child,.gt th:first-child{text-align:left;font-family:"Red Hat Text",sans-serif;font-weight:700}
+.b1{background:var(--hl);color:var(--magd);font-weight:500}
+.b0{color:#9aa0a6}
+.scroll{overflow-x:auto}
+.note{font-size:14px;color:var(--mute)}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:70ch}
+.src li{font-size:14.5px}
+.toks{font-family:"Red Hat Mono",monospace;font-size:14px;line-height:2.1;background:#fff;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;min-height:4em}
+.toks span{padding:2px 3px;border-radius:3px;margin-right:2px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:20px;background:var(--hl);color:var(--magd);white-space:nowrap;font-weight:500}
+.tag.b{background:#e8f0fe;color:var(--blu)}
+.tag.g{background:#e6f4ea;color:#1f7a4d}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:40px;margin-bottom:12px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font:700 14px/28px "Red Hat Display",sans-serif;text-align:center}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){th,td{padding:6px 4px}table{font-size:13.5px}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap hero">
+<div>
+<p style="margin:0 0 14px;font-size:14px"><a href="../">&larr; Explained Properly</a></p>
+<h1>SynthID hides a signature in which token wins a tournament</h1>
+<p class="lede">A language model picks each next token at random from a probability distribution. SynthID-Text, from Google DeepMind, replaces that one random draw with a small knockout tournament. A secret key decides which candidate tokens are favoured in each round, so watermarked text keeps choosing tokens the key likes. Anyone holding the key can count how often that happens; nobody else can see it.</p>
+<p class="verdict">In short: the model still says what it wanted to say, with the same probabilities on average over keys. The signature lives only in the statistics of thousands of tiny choices, so it is detectable in a paragraph and invisible in a sentence.</p>
+<p class="note">Drag the slider: grey bars are what the model wanted, magenta bars are what SynthID actually samples from for this key. Then try a new key, or average over many keys.</p>
+</div>
+<div class="figbox">
+<div class="m" style="font-size:14px;color:var(--mute)">Prompt: <b style="color:var(--ink)">“The cat sat on the …”</b></div>
+<svg id="heroChart" class="chart" viewBox="0 0 640 300" role="img" aria-label="Next-token probabilities before and after SynthID reweighting"></svg>
+<div class="legend"><span><i class="sw" style="background:var(--grey)"></i>model’s distribution p</span><span><i class="sw" style="background:var(--mag)"></i>watermarked distribution p′</span></div>
+<div class="ctl">
+<label>Tournament layers m <input type="range" id="hDepth" min="0" max="30" value="3"><span class="vals" id="hDepthV">3</span></label>
+<button id="hKey">New key</button>
+<button id="hAvg">Average over 400 keys</button>
+</div>
+<div class="stats">
+<div class="stat"><b id="hKeyV">#1</b><span>current key</span></div>
+<div class="stat"><b id="hTv">0.00</b><span>distance from p (total variation)</span></div>
+</div>
+</div>
+</div>
+</header>
+
+<nav class="nav" aria-label="Sections">
+<a href="#gvalues">g-values</a><a href="#tournament">Tournament</a><a href="#maths">Maths</a><a href="#detect">Detection</a><a href="#limits">Limits</a><a href="#vllm">vLLM</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="gvalues">
+<div class="wrap two">
+<div>
+<h2>Step 1: a key turns every candidate token into a row of coin flips</h2>
+<p>SynthID needs a source of randomness that the generator and the detector can both reproduce, but an outsider cannot. It uses a keyed pseudorandom function. The input is three things:</p>
+<ul>
+<li><b>the secret key</b> (in practice one sub-key per tournament layer),</li>
+<li><b>the context</b>, i.e. the last <i>H</i> tokens before the current position (the paper uses H = 4, which is also vLLM’s default <code>context_width</code>),</li>
+<li><b>the candidate token</b> whose score we want.</li>
+</ul>
+<p>The output is one bit per tournament layer, called a <b>g-value</b>: <code>g<sub>ℓ</sub>(token, context) ∈ {0, 1}</code>, each 1 with probability one half. Change any one of the three inputs and the bits look freshly random. That is all the watermark needs: a fair coin that only the key holder can re-flip.</p>
+<p>In vLLM’s implementation (open PR, see below) layer ℓ’s g-value is simply bit ℓ of one 32-bit Philox random word computed from key, context and token, which is why <code>depth</code> is capped at 32.</p>
+<p class="note">The page uses a small, non-cryptographic hash for the same job. It is for illustration only.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Try it: the g-values for “sat on the ___”</h3>
+<div class="ctl">
+<label>Key <input type="number" id="gKey" value="42"></label>
+<label>Context <select id="gCtx" style="font:inherit;padding:6px;border-radius:6px;border:1px solid var(--rule)"><option>cat sat on the</option><option>dog sat on the</option><option>cat slept on the</option></select></label>
+</div>
+<div class="scroll"><table class="gt" id="gTable"></table></div>
+<p class="note" style="margin-top:10px">Each row is a candidate token, each column a tournament layer. Change the key or one context word and the whole pattern reshuffles. Magenta = 1.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="tournament">
+<div class="wrap two">
+<div>
+<h2>Step 2: candidates play a knockout tournament, and the key referees</h2>
+<p>Instead of drawing one token from <i>p</i>, SynthID draws <b>2<sup>m</sup> candidates</b> from <i>p</i>, independently and with repetition. Popular tokens therefore appear several times. Then:</p>
+<ol class="steps">
+<li>Pair the candidates up. In each match, the candidate with the higher layer-1 g-value wins. A tie (both 0 or both 1) is decided by a fair coin.</li>
+<li>Pair up the winners and play again, now comparing layer-2 g-values.</li>
+<li>Repeat for m layers. The last candidate standing is the output token.</li>
+</ol>
+<p>A token can only win if the model already liked it enough to enter the tournament, so the text stays fluent. But among plausible tokens, the ones with more 1-bits under this key and context win more often. That bias is the watermark.</p>
+<p>Run one tournament to see the bracket, then run 20,000 to check that the winners follow the magenta bars, which come from a one-line formula (next section), not from simulating brackets.</p>
+</div>
+<div class="panel">
+<div class="ctl">
+<label>Layers m <input type="range" id="tDepth" min="1" max="4" value="3"><span class="vals" id="tDepthV">3</span></label>
+<button class="pri" id="tRun">Run one tournament</button>
+<button id="tMany">Run 20,000</button>
+</div>
+<svg id="tBracket" class="chart" viewBox="0 0 640 330" role="img" aria-label="Tournament bracket"></svg>
+<svg id="tHist" class="chart" viewBox="0 0 640 200" role="img" aria-label="Winner frequencies" style="margin-top:6px"></svg>
+<div class="legend"><span><i class="sw" style="background:var(--grey)"></i>model p</span><span><i class="sw" style="background:var(--mag)"></i>formula p′</span><span><i class="sw" style="background:var(--ink)"></i>simulated winners</span></div>
+<p class="note" id="tNote">Key 42, context “cat sat on the”.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="maths">
+<div class="wrap two">
+<div>
+<h2>The maths: a tournament is just a reweighting, applied m times</h2>
+<p>You do not need to simulate 2<sup>m</sup> candidates. For one layer with two candidates, the winner distribution has a closed form. Let <code>E<sub>p</sub>[g<sub>ℓ</sub>]</code> be the probability mass of tokens whose layer-ℓ bit is 1. Then:</p>
+<div class="eq">p<sub>ℓ</sub>(x) = p<sub>ℓ−1</sub>(x) · ( 1 + <b>g<sub>ℓ</sub>(x)</b> − E<sub>p<sub>ℓ−1</sub></sub>[g<sub>ℓ</sub>] )</div>
+<p>A token with bit 1 gets multiplied by <code>1 + (mass of 0-tokens)</code>, a token with bit 0 by <code>(mass of 0-tokens)</code>. Apply it for ℓ = 1 … m and sample once from the result. That is exactly what both Hugging Face’s logits processor and vLLM’s PR do; vLLM’s code literally multiplies the probabilities by <code>g + zero_mass / (zero_mass + one_mass)</code> in a loop over layers.</p>
+<h3>Why quality is preserved</h3>
+<p>Average the multiplier over a random key. Each g-bit is 1 with probability ½, and so is the expected one-mass, so the factor averages to 1. Over keys, the watermarked distribution equals the model’s: SynthID is <b>non-distortionary</b> for a single token. The “average over 400 keys” button at the top shows it. Any one key does tilt the choice, but the tilt points in a random direction that carries no preference for shorter, worse or different text. DeepMind’s live test on about 20 million Gemini responses found no significant difference in user ratings.</p>
+<h3>Where the signal comes from, and when it is missing</h3>
+<p>The bias can only move probability between tokens the model already considers plausible. If one token has probability 0.99, the tournament almost always ends with that token, and that position carries almost no watermark. <b>Entropy is the fuel.</b> Code, lists of facts and greedy decoding give little to work with; creative, open-ended text gives a lot.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Two sampling modes from the paper</h3>
+<p><b>Non-distortionary</b> (the default above): one tournament per token. Preserves the distribution in expectation, moderate signal.</p>
+<p><b>Distortionary</b>: settings such as more than two candidates per match push harder towards high g-values. Stronger detection, at a measurable cost in diversity.</p>
+<h3>Repeated contexts are masked</h3>
+<p>If the same H-token context appears twice, the same g-values return, and the second occurrence would double-count a bias that was not independent. Both generation and detection therefore skip repeated (context, token) pairs. In vLLM this is the <code>deduplicate_contexts</code> option, which the docs trace back to the SynthID supplementary material.</p>
+<h3>How does it compare?</h3>
+<div class="scroll"><table>
+<tr><th>Scheme</th><th>What it changes</th><th>Cost</th></tr>
+<tr><td>Red/green list</td><td>Adds a bonus to “green” token logits</td><td><span class="tag">distorts</span> the distribution</td></tr>
+<tr><td>Gumbel-max</td><td>Replaces the random draw with a keyed, deterministic one</td><td><span class="tag">same context, same token</span>, less diversity</td></tr>
+<tr><td>SynthID tournament</td><td>Keyed tournament between sampled candidates</td><td><span class="tag g">unbiased over keys</span>, needs m PRF bits per token</td></tr>
+</table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="detect">
+<div class="wrap">
+<h2>Detection: count the 1-bits, then ask how surprising that count is</h2>
+<div class="two">
+<div>
+<p>The detector needs the key, the tokenizer and the same H and m, but not the model. For every token in the text it recomputes the g-values of the token that actually appeared, given its context. Without a watermark each bit is a fair coin, so on average half of them are 1. With a watermark, winners were selected for 1-bits, so the share is higher.</p>
+<div class="eq">score = (number of 1-bits) / (m × number of scored tokens)
+unwatermarked:  score ≈ 0.5,  count ~ Binomial(m·T, ½)</div>
+<p>vLLM’s PR turns the count into an exact binomial p-value and flags the text when it falls below 0.01. The paper goes further: a <b>weighted mean</b> that trusts early layers more (they carry more signal), and a small learned <b>Bayesian detector</b> that is what Google ships. The simple count is enough to see the idea.</p>
+<p>The simulation uses a toy “language model” over 64 words. Every text is generated twice, with and without the watermark, and scored. Play with the knobs:</p>
+<ul>
+<li><b>Length</b>: more tokens, more coin flips, tighter separation.</li>
+<li><b>Model entropy</b>: confident models leave less room for the watermark.</li>
+<li><b>Edited tokens</b>: replace a share of tokens at random. Each edit also changes the context of the next H tokens, so it damages more than one score.</li>
+</ul>
+</div>
+<div class="panel">
+<div class="ctl">
+<label>Length T <input type="range" id="dLen" min="10" max="400" step="10" value="120"><span class="vals" id="dLenV">120</span></label>
+<label>Model entropy <input type="range" id="dEnt" min="0" max="100" value="55"><span class="vals" id="dEntV">55</span></label>
+<label>Layers m <input type="range" id="dDepth" min="1" max="30" value="30"><span class="vals" id="dDepthV">30</span></label>
+<label>Context H <input type="range" id="dH" min="1" max="8" value="4"><span class="vals" id="dHV">4</span></label>
+<label>Edited tokens <input type="range" id="dEdit" min="0" max="100" value="0"><span class="vals" id="dEditV">0%</span></label>
+</div>
+<svg id="dHist" class="chart" viewBox="0 0 640 240" role="img" aria-label="Detector score histograms"></svg>
+<div class="legend"><span><i class="sw" style="background:var(--blu)"></i>ordinary text</span><span><i class="sw" style="background:var(--mag)"></i>watermarked text</span><span>dashed line: p = 0.01 threshold</span></div>
+<div class="stats">
+<div class="stat"><b id="dTpr">–</b><span>watermarked texts detected</span></div>
+<div class="stat"><b id="dFpr">–</b><span>ordinary texts falsely flagged</span></div>
+<div class="stat"><b id="dBits">–</b><span>mean entropy per token</span></div>
+</div>
+<h3>One watermarked text, coloured by its g-score</h3>
+<div class="toks" id="dToks"></div>
+<p class="note">Darker magenta = more 1-bits for that token. Grey tokens are unscored (first H tokens or repeated context). Individual tokens look random; only the sum is telling.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="limits">
+<div class="wrap two">
+<div>
+<h2>What it survives, and what it does not</h2>
+<ul>
+<li><b>Survives light editing.</b> Changing a few words damages only the scores in their neighbourhood (about H + 1 tokens each). The rest of the text still testifies.</li>
+<li><b>Survives cropping.</b> Any long enough excerpt can be scored on its own.</li>
+<li><b>Weak against paraphrasing and translation.</b> Rewriting the text with another model produces new tokens and new contexts. The paper reports a clear drop in detectability under these attacks.</li>
+<li><b>Needs entropy.</b> Short answers, code, factual lists and <code>temperature = 0</code> carry little or no watermark. vLLM runs greedy requests without a watermark and counts them as <code>skipped</code>.</li>
+<li><b>Needs a secret key.</b> With the key, an attacker can scrub or forge the signature. vLLM’s docs are explicit that Philox is not a cryptographic PRF and offers no key-recovery or forgery resistance.</li>
+<li><b>H is a trade-off.</b> Small H makes the watermark robust to edits but repeats contexts more often; large H gives fresher randomness but each edit wipes out more scores. vLLM warns above 16.</li>
+</ul>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Who watermarks what</h3>
+<p>SynthID-Text runs in Google’s Gemini products and was published in <i>Nature</i> in October 2024, together with an open implementation. Hugging Face <code>transformers</code> ships <code>SynthIDTextWatermarkLogitsProcessor</code> and a trainable Bayesian detector.</p>
+<p>A detector is only as good as its key management. A deployer who wants others to verify text must either share the key with a trusted detection service or run detection themselves; publishing the key lets anyone remove the mark. Regulation like the EU AI Act’s Article 50(2) on machine-readable marking of AI output is one of the reasons serving engines now care, and it is cited in vLLM’s own feature request.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="vllm">
+<div class="wrap two">
+<div>
+<h2>In vLLM, SynthID is in review, not missing</h2>
+<p>As of 10 December 2026, vLLM <code>main</code> has native watermarking in the Model Runner V2 sampler, configured with <code>--watermark-config</code>. It ships <code>gumbel</code> and <code>dual_key_gumbel</code> (the latter for speculative decoding), detectors, a detection server example and Prometheus counters. The docs say SynthID-Text “is planned but not currently implemented”.</p>
+<p>Three PRs have implemented it. The latest, <a href="https://github.com/vllm-project/vllm/pull/70164">#70164</a>, consolidates the earlier two (<a href="https://github.com/vllm-project/vllm/pull/58426">#58426</a>, <a href="https://github.com/vllm-project/vllm/pull/64724">#64724</a>), lists their authors as co-authors and was last updated on 9 December. It adds a <code>synthid_text</code> algorithm with <code>depth</code> layers (default 30), a fused Triton kernel, a torch fallback and a binomial detector, and rejects speculative decoding.</p>
+<div class="eq">vllm serve MODEL \
+  --watermark-config '{"algorithm":"synthid_text","key":42,"depth":30}'</div>
+<p class="note">That command only works on the PR branch until it is merged.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">How vLLM fits the pieces together</h3>
+<ol class="steps">
+<li><b>Engine config</b>: algorithm, key (or <code>key_file</code>), <code>context_width</code> H, <code>deduplicate_contexts</code>, optional <code>enforce</code>.</li>
+<li><b>Per request</b>: <code>SamplingParams(watermarking=False)</code> opts out unless enforced.</li>
+<li><b>Sampler</b>: temperature, top-k, top-p and min-p are applied first; the watermarker then makes the final stochastic choice.</li>
+<li><b>Detection</b>: a separate <code>WatermarkDetector</code> takes token IDs. The caller must use the same tokenizer, key and parameters as generation.</li>
+</ol>
+<p class="note">The vLLM version derives its g-values from Philox, not from the hashing in Google’s or Hugging Face’s code, so a key and detector from one implementation should not be expected to work with another.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="sources">
+<div class="wrap">
+<h2>Sources</h2>
+<ul class="src">
+<li>Dathathri et al., <a href="https://www.nature.com/articles/s41586-024-08025-4">Scalable watermarking for identifying large language model outputs</a>, Nature 634 (2024), and its supplementary material.</li>
+<li>Google, <a href="https://ai.google.dev/responsible/docs/safeguards/synthid">SynthID: tools for watermarking and detecting LLM-generated text</a>; reference code at <a href="https://github.com/google-deepmind/synthid-text">google-deepmind/synthid-text</a>.</li>
+<li>Hugging Face, <a href="https://huggingface.co/blog/synthid-text">Introducing SynthID Text</a> (the <code>transformers</code> integration).</li>
+<li>vLLM, <a href="https://github.com/vllm-project/vllm/blob/main/docs/features/watermarking.md">Text watermarking docs</a>, <a href="https://github.com/vllm-project/vllm/issues/53916">RFC #53916</a>, <a href="https://github.com/vllm-project/vllm/issues/51929">feature request #51929</a>, and PRs <a href="https://github.com/vllm-project/vllm/pull/70164">#70164</a>, <a href="https://github.com/vllm-project/vllm/pull/58426">#58426</a>, <a href="https://github.com/vllm-project/vllm/pull/64724">#64724</a>.</li>
+</ul>
+<p class="note">Simulations on this page use a toy hash and a toy 64-word model; they show the mechanism, not real-world detection rates. December 2026.</p>
+</div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const SVGNS='http://www.w3.org/2000/svg';
+/* ---------- keyed hash: stands in for the PRF (not cryptographic) ---------- */
+function mix(h){h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return h>>>0}
+function word(key,ctx,tok){let h=mix(key^0x9e3779b9);for(const c of ctx)h=mix(h^Math.imul(c+1,0x27d4eb2d));return mix(h^Math.imul(tok+7,0x165667b1))}
+const bit=(w,l)=>(w>>>l)&1;
+/* seeded RNG */
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R=rng(7);
+function draw(p,r=R){let u=r(),c=0;for(let i=0;i<p.length;i++){c+=p[i];if(u<c)return i}return p.length-1}
+/* SynthID reweighting: exactly the tournament distribution */
+function reweight(p,words,m){let q=p.slice();for(let l=0;l<m;l++){let one=0;for(let i=0;i<q.length;i++)if(bit(words[i],l))one+=q[i];const zero=1-one;for(let i=0;i<q.length;i++)q[i]*=bit(words[i],l)?1+zero:zero;let s=0;for(const v of q)s+=v;for(let i=0;i<q.length;i++)q[i]/=s}return q}
+
+/* ---------- shared toy vocabulary for hero, g-values, tournament ---------- */
+const VOC=['mat','floor','sofa','bed','rug','chair','roof','table'];
+const P0=[.38,.20,.12,.10,.08,.06,.04,.02];
+const CTX={'cat sat on the':[11,21,31,41],'dog sat on the':[12,21,31,41],'cat slept on the':[11,22,31,41]};
+const wordsFor=(key,ctx)=>VOC.map((_,i)=>word(key,ctx,i));
+
+function bars(svg,series,opt={}){
+  const W=640,H=+svg.getAttribute('viewBox').split(' ')[3],pad={l:40,r:8,t:12,b:34};
+  const n=series[0].v.length,gw=(W-pad.l-pad.r)/n,max=opt.max||Math.max(...series.flatMap(s=>s.v))*1.1;
+  const Y=v=>H-pad.b-(v/max)*(H-pad.t-pad.b);
+  let o='';
+  for(let t=0;t<=4;t++){const v=max*t/4;o+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eceef0"/><text x="${pad.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="#5f6368">${(v*100).toFixed(0)}%</text>`}
+  const bw=(gw*0.8)/series.length;
+  series.forEach((s,k)=>s.v.forEach((v,i)=>{const x=pad.l+i*gw+gw*0.1+k*bw;o+=`<rect x="${x}" y="${Y(v)}" width="${bw-1}" height="${Math.max(0,H-pad.b-Y(v))}" fill="${s.c}" rx="1.5"/>`}));
+  (opt.labels||VOC).forEach((l,i)=>o+=`<text x="${pad.l+i*gw+gw/2}" y="${H-pad.b+18}" font-size="13" text-anchor="middle" fill="#1f2328">${l}</text>`);
+  svg.innerHTML=o;
+}
+
+/* ---------- hero ---------- */
+let heroKey=1,heroAvg=false;
+function drawHero(){
+  const m=+$('hDepth').value;$('hDepthV').textContent=m;
+  const ctx=CTX['cat sat on the'];let q;
+  if(heroAvg){q=P0.map(()=>0);for(let k=0;k<400;k++){const r=reweight(P0,wordsFor(1000+k,ctx),m);r.forEach((v,i)=>q[i]+=v/400)}$('hKeyV').textContent='avg';}
+  else{q=reweight(P0,wordsFor(heroKey,ctx),m);$('hKeyV').textContent='#'+heroKey}
+  $('hTv').textContent=(P0.reduce((a,v,i)=>a+Math.abs(v-q[i]),0)/2).toFixed(2);
+  bars($('heroChart'),[{v:P0,c:'var(--grey)'},{v:q,c:'var(--mag)'}],{max:Math.max(.45,...q)*1.08});
+}
+$('hDepth').addEventListener('input',drawHero);
+$('hKey').onclick=()=>{heroAvg=false;heroKey++;$('hAvg').textContent='Average over 400 keys';drawHero()};
+$('hAvg').onclick=()=>{heroAvg=!heroAvg;$('hAvg').textContent=heroAvg?'Back to one key':'Average over 400 keys';drawHero()};
+drawHero();
+
+/* ---------- g-value table ---------- */
+function drawG(){
+  const key=+$('gKey').value|0,ctx=CTX[$('gCtx').value],L=12;
+  const w=wordsFor(key,ctx);
+  let o='<tr><th>token</th>'+Array.from({length:L},(_,l)=>`<th>g${l+1}</th>`).join('')+'<th>…</th></tr>';
+  VOC.forEach((t,i)=>{o+=`<tr><td>${t}</td>`+Array.from({length:L},(_,l)=>{const b=bit(w[i],l);return`<td class="b${b}">${b}</td>`}).join('')+'<td class="b0">…</td></tr>'});
+  $('gTable').innerHTML=o;
+}
+$('gKey').addEventListener('input',drawG);$('gCtx').addEventListener('change',drawG);drawG();
+
+/* ---------- tournament ---------- */
+const TKEY=42,TCTX=CTX['cat sat on the'],TW=wordsFor(TKEY,TCTX);
+let tCounts=null;
+function tournament(m,r=R){
+  let cands=Array.from({length:1<<m},()=>draw(P0,r));const rounds=[cands];
+  for(let l=0;l<m;l++){const nx=[];for(let i=0;i<cands.length;i+=2){const a=cands[i],b=cands[i+1],ga=bit(TW[a],l),gb=bit(TW[b],l);nx.push(ga>gb?a:gb>ga?b:(r()<.5?a:b))}rounds.push(nx);cands=nx}
+  return rounds;
+}
+function drawBracket(rounds){
+  const m=rounds.length-1,W=640,H=330,n=rounds[0].length,colW=(W-20)/(m+1);
+  let o='';const pos=[];
+  rounds.forEach((rd,c)=>{pos[c]=rd.map((_,i)=>{const span=(H-30)/rd.length;return{x:10+c*colW,y:20+span*(i+.5)}})});
+  rounds.forEach((rd,c)=>{if(c>0)rd.forEach((_,i)=>{const p=pos[c][i],a=pos[c-1][2*i],b=pos[c-1][2*i+1],xm=a.x+colW-14;o+=`<path d="M${a.x+colW-40} ${a.y}H${xm}V${b.y}H${b.x+colW-40}M${xm} ${p.y}H${p.x}" fill="none" stroke="#c4c7cc"/>`})});
+  const fs=n>8?11.5:13.5;
+  rounds.forEach((rd,c)=>rd.forEach((t,i)=>{const p=pos[c][i],last=c===m;
+    const gb=c<m?bit(TW[t],c):null;
+    o+=`<rect x="${p.x}" y="${p.y-10}" width="${colW-44}" height="20" rx="4" fill="${last?'var(--mag)':'#fff'}" stroke="${last?'var(--mag)':'#9aa0a6'}"/>`;
+    o+=`<text x="${p.x+6}" y="${p.y+4.5}" font-size="${fs}" fill="${last?'#fff':'#1f2328'}" font-weight="${last?700:400}">${VOC[t]}</text>`;
+    if(gb!==null)o+=`<text x="${p.x+colW-50}" y="${p.y+4.5}" font-size="${fs}" text-anchor="end" fill="${gb?'var(--mag)':'#9aa0a6'}" font-family="Red Hat Mono">g${c+1}=${gb}</text>`;
+  }));
+  rounds.forEach((_,c)=>o+=`<text x="${10+c*colW}" y="12" font-size="12" fill="#5f6368">${c===0?'candidates from p':c===m?'winner':'after layer '+c}</text>`);
+  $('tBracket').innerHTML=o;
+}
+function drawTHist(){
+  const m=+$('tDepth').value,q=reweight(P0,TW,m);
+  const s=[{v:P0,c:'var(--grey)'},{v:q,c:'var(--mag)'}];
+  if(tCounts){const tot=tCounts.reduce((a,b)=>a+b,0);s.push({v:tCounts.map(c=>c/tot),c:'var(--ink)'})}
+  bars($('tHist'),s,{max:Math.max(.45,...q)*1.08});
+}
+function tReset(){$('tDepthV').textContent=$('tDepth').value;tCounts=null;drawBracket(tournament(+$('tDepth').value));drawTHist();$('tNote').textContent='Key 42, context “cat sat on the”. Ties are decided by a coin flip.'}
+$('tDepth').addEventListener('input',tReset);
+$('tRun').onclick=()=>drawBracket(tournament(+$('tDepth').value));
+$('tMany').onclick=()=>{const m=+$('tDepth').value,c=VOC.map(()=>0),r=rng(Date.now()|0);for(let k=0;k<20000;k++){const rd=tournament(m,r);c[rd[m][0]]++}tCounts=c;drawTHist();
+  const q=reweight(P0,TW,m),tot=20000,maxd=Math.max(...q.map((v,i)=>Math.abs(v-c[i]/tot)));
+  $('tNote').textContent=`20,000 tournaments: largest gap between simulated winners and the formula is ${(maxd*100).toFixed(2)} percentage points (sampling noise).`};
+tReset();
+
+/* ---------- detection simulation ---------- */
+const V=64;
+const LEX='the a of and to in is was for on with as at by from it that this an be are not or but have had has we they he she his her their our you your one two time day way year world life work hand part place case point group number fact water light night home end word side kind head house story idea city voice land'.split(' ').slice(0,V);
+const DKEY=1234567;
+function modelDist(ctx,sharp){
+  // deterministic toy LM: Zipf-ish base + context-dependent noise, sharpened by "entropy" knob
+  const r=rng(mix(ctx[ctx.length-1]*977+ctx[ctx.length-2]*131+5));const z=new Float64Array(V);let mx=-1e9;
+  for(let i=0;i<V;i++){z[i]=(-Math.log(i+1)*1.1+ (r()*2-1)*2.2)*sharp;if(z[i]>mx)mx=z[i]}
+  let s=0;for(let i=0;i<V;i++){z[i]=Math.exp(z[i]-mx);s+=z[i]}const p=new Array(V);for(let i=0;i<V;i++)p[i]=z[i]/s;return p;
+}
+function gen(T,H,m,sharp,wm,r){
+  const toks=[];let ent=0;const ctx0=[Math.floor(r()*V),Math.floor(r()*V)];
+  const all=[...ctx0];
+  for(let t=0;t<T;t++){
+    const p=modelDist(all,sharp);for(const v of p)if(v>0)ent-=v*Math.log2(v);
+    let q=p;
+    if(wm&&t>=H){const c=all.slice(-H);const seen=gen.seen;const kc=c.join(',');
+      if(!seen.has(kc)){seen.add(kc);const w=new Array(V);for(let i=0;i<V;i++)w[i]=word(DKEY,c,i);q=reweight(p,w,m)}}
+    const x=draw(q,r);all.push(x);toks.push(x);
+  }
+  return{toks,ent:ent/T};
+}
+function score(toks,H,m){
+  let ones=0,n=0;const seen=new Set(),per=[];
+  for(let t=0;t<toks.length;t++){
+    if(t<H){per.push(null);continue}
+    const c=toks.slice(t-H,t),k=c.join(',')+'|'+toks[t];
+    if(seen.has(k)){per.push(null);continue}seen.add(k);
+    const w=word(DKEY,c,toks[t]);let b=0;for(let l=0;l<m;l++)b+=bit(w,l);ones+=b;n++;per.push(b/m);
+  }
+  return{s:n?ones/(n*m):.5,n,ones,per};
+}
+/* normal approximation to the binomial tail for display (vLLM uses the exact binomial) */
+function thresh(n,m){const N=n*m;return .5+2.326*Math.sqrt(.25/N)}
+let dTimer=null;
+function runDetect(){
+  const T=+$('dLen').value,ent=+$('dEnt').value,m=+$('dDepth').value,H=+$('dH').value,ed=+$('dEdit').value/100;
+  $('dLenV').textContent=T;$('dEntV').textContent=ent;$('dDepthV').textContent=m;$('dHV').textContent=H;$('dEditV').textContent=Math.round(ed*100)+'%';
+  const sharp=2.4-ent/100*2.1,N=120,r=rng(99+T*7+ent*13+m*31+H*101);
+  const wmS=[],plS=[];let entSum=0,ex=null;
+  for(let k=0;k<N;k++){
+    gen.seen=new Set();const a=gen(T,H,m,sharp,true,r);entSum+=a.ent;
+    const toks=a.toks.map(x=>r()<ed?Math.floor(r()*V):x);
+    const sa=score(toks,H,m);wmS.push(sa);if(!ex)ex={toks,per:sa.per};
+    gen.seen=new Set();const b=gen(T,H,m,sharp,false,r);plS.push(score(b.toks,H,m));
+  }
+  const det=arr=>arr.filter(x=>x.s>thresh(x.n,m)).length/arr.length;
+  $('dTpr').textContent=Math.round(det(wmS)*100)+'%';$('dFpr').textContent=Math.round(det(plS)*100)+'%';
+  $('dBits').textContent=(entSum/N).toFixed(1)+' bits';
+  // histogram
+  const svg=$('dHist'),W=640,Hh=240,pad={l:22,r:26,t:10,b:34};
+  const all=[...wmS,...plS].map(x=>x.s);let lo=Math.min(.42,...all),hi=Math.max(.62,...all);
+  const B=40,bw=(hi-lo)/B,hist=a=>{const h=new Array(B).fill(0);a.forEach(x=>h[Math.min(B-1,Math.max(0,Math.floor((x.s-lo)/bw)))]++);return h};
+  const h1=hist(plS),h2=hist(wmS),mx=Math.max(...h1,...h2);
+  const X=v=>pad.l+(v-lo)/(hi-lo)*(W-pad.l-pad.r),Y=c=>Hh-pad.b-c/mx*(Hh-pad.t-pad.b);
+  let o='';
+  [[h1,'var(--blu)'],[h2,'var(--mag)']].forEach(([h,c])=>h.forEach((v,i)=>{if(v)o+=`<rect x="${X(lo+i*bw)+.5}" y="${Y(v)}" width="${X(lo+bw)-X(lo)-1}" height="${Hh-pad.b-Y(v)}" fill="${c}" opacity=".75"/>`}));
+  const avgN=wmS.reduce((a,x)=>a+x.n,0)/N,th=thresh(avgN,m);
+  o+=`<line x1="${X(th)}" x2="${X(th)}" y1="${pad.t}" y2="${Hh-pad.b}" stroke="#1f2328" stroke-dasharray="5 4"/>`;
+  o+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Hh-pad.b}" y2="${Hh-pad.b}" stroke="#9aa0a6"/>`;
+  for(let k=0;k<=5;k++){const v=lo+(hi-lo)*k/5;o+=`<text x="${X(v)}" y="${Hh-pad.b+16}" font-size="12" text-anchor="middle" fill="#5f6368">${v.toFixed(3)}</text>`}
+  o+=`<text x="${W/2}" y="${Hh-2}" font-size="12.5" text-anchor="middle" fill="#5f6368">share of g-bits that are 1 (score)</text>`;
+  svg.innerHTML=o;
+  // token view
+  $('dToks').innerHTML=ex.toks.slice(0,90).map((t,i)=>{const s=ex.per[i];if(s===null)return`<span style="color:#9aa0a6">${LEX[t]}</span>`;
+    const a=Math.max(0,Math.min(1,(s-.3)/.5));return`<span style="background:rgba(224,17,95,${(a*.75).toFixed(2)});color:${a>.6?'#fff':'#1f2328'}">${LEX[t]}</span>`}).join(' ')+(ex.toks.length>90?' …':'');
+}
+['dLen','dEnt','dDepth','dH','dEdit'].forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(dTimer);dTimer=setTimeout(runDetect,120)}));
+runDetect();
+</script>
+</body>
+</html>
